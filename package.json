@@ -1,0 +1,25 @@
+{
+  "name": "RealStickyNote",
+  "version": "1.0.0",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "^39.2.1",
+    "electron-builder": "^24.13.3"
+  },
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "build": {
+    "appId": "com.realistickynote.app",
+    "productName": "RealStickyNote",
+    "win": {
+      "target": "nsis",
+      "icon": "RealStickyNote.ico"
+    },
+    "files": [
+      "**/*",
+      "RealStickyNote.ico"
+    ]
+  }
+}

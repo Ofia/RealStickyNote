@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Google handwriting-style font -->
+<link href="https://fonts.googleapis.com/css2?family=Indie+Flower&display=swap" rel="stylesheet">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent; /* needed for gadget transparency */
+    overflow: hidden;
+  }
+  /* Outer container that will resize with window */
+  .paper-wrapper {
+    width: 280px;
+    height: 320px;
+    padding: 20px;
+    box-sizing: border-box;
+    position: relative;
+    transition: width 0.3s, height 0.3s;
+  }
+  .paper-wrapper.doubled {
+    width: 420px;
+    height: 480px;
+  }
+  /* Close button */
+  .close-btn {
+    position: absolute;
+    top: 22px;
+    left: 25px;
+    cursor: pointer;
+    z-index: 1000;
+    font-family: 'Indie Flower', cursive;
+    font-size: 28px;
+    color: black;
+    user-select: none;
+  }
+  .close-btn:hover {
+    color: #555;
+  }
+  /* Resize button */
+  .resize-btn {
+    position: absolute;
+    top: 22px;
+    right: 25px;
+    cursor: pointer;
+    z-index: 1000;
+    font-family: 'Indie Flower', cursive;
+    font-size: 18px;
+    color: black;
+    user-select: none;
+  }
+  .resize-btn:hover {
+    color: #555;
+  }
+  /* Drag handle area at the top */
+  .drag-handle {
+    position: absolute;
+    top: 20px;
+    left: 60px;
+    right: 80px;
+    height: 30px;
+    cursor: move;
+    z-index: 999;
+  }
+  /* Resize handle at bottom-right corner */
+  .resize-handle {
+    display: none;
+  }
+  /* The notebook paper */
+  .paper {
+    width: 100%;
+    height: 100%;
+    background: 
+      repeating-linear-gradient(
+        to bottom,
+        #c8d9f5 0px,
+        #c8d9f5 1px,
+        white 1px,
+        white 32px
+      );
+    border: 2px solid #bbb;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    padding: 30px;
+    box-sizing: border-box;
+    /* Allow resizing inside window if needed */
+    overflow: auto;
+  }
+  /* Editable area */
+  #note-area {
+    font-family: 'Indie Flower', cursive;
+    font-size: 20px;
+    line-height: 32px;        /* MUST match the lines spacing */
+    outline: none;
+    white-space: pre-wrap;    /* keeps line breaks */
+    padding-top: 6px;         /* Align text with lines */
+  }
+</style>
+</head>
+<body>
+<div class="paper-wrapper">
+  <div class="close-btn" id="closeBtn">x</div>
+  <div class="resize-btn" id="resizeBtn">x2</div>
+  <div class="drag-handle" id="dragHandle"></div>
+  <div class="paper">
+    <div id="note-area" contenteditable="true">
+      <!-- Start typing your note here -->
+    </div>
+  </div>
+</div>
+
+<script>
+// Check if running in Electron
+const isElectron = typeof require !== 'undefined';
+let ipcRenderer;
+if (isElectron) {
+  try {
+    ipcRenderer = require('electron').ipcRenderer;
+  } catch (e) {
+    console.log('Not in Electron environment');
+  }
+}
+
+// Auto-save functionality
+const noteArea = document.getElementById('note-area');
+
+// Load saved content on startup
+if (ipcRenderer) {
+  ipcRenderer.send('load-note');
+  ipcRenderer.on('note-loaded', (event, content) => {
+    if (content) {
+      noteArea.textContent = content;
+    }
+  });
+}
+
+// Save content whenever it changes
+noteArea.addEventListener('input', function() {
+  if (ipcRenderer) {
+    ipcRenderer.send('save-note', noteArea.textContent);
+  }
+});
+
+// Close button functionality
+document.getElementById('closeBtn').addEventListener('click', function() {
+  window.close();
+});
+
+// Resize button functionality
+let isDoubled = false;
+const resizeBtn = document.getElementById('resizeBtn');
+const wrapper = document.querySelector('.paper-wrapper');
+
+resizeBtn.addEventListener('click', function() {
+  if (!isDoubled) {
+    // Double the size
+    wrapper.classList.add('doubled');
+    resizeBtn.textContent = 'x0.5';
+    isDoubled = true;
+    // Tell Electron to resize the window
+    if (ipcRenderer) {
+      ipcRenderer.send('resize-window', 'large');
+    }
+  } else {
+    // Return to original size
+    wrapper.classList.remove('doubled');
+    resizeBtn.textContent = 'x2';
+    isDoubled = false;
+    // Tell Electron to resize the window
+    if (ipcRenderer) {
+      ipcRenderer.send('resize-window', 'small');
+    }
+  }
+});
+
+// Drag functionality
+let isDragging = false;
+let dragStartX, dragStartY;
+
+document.getElementById('dragHandle').addEventListener('mousedown', function(e) {
+  isDragging = true;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  e.preventDefault();
+});
+
+document.addEventListener('mousemove', function(e) {
+  if (isDragging && window.moveBy) {
+    const deltaX = e.clientX - dragStartX;
+    const deltaY = e.clientY - dragStartY;
+    window.moveBy(deltaX, deltaY);
+  }
+});
+
+document.addEventListener('mouseup', function() {
+  isDragging = false;
+});
+</script>
+</body>
+</html>
